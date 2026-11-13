@@ -1,4 +1,7 @@
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { dayKey, liveStreak, rankFor } from '@/game/model';
+import { FlameIcon } from '@/game/icons';
+import { useGame } from '@/game/store';
 import { AutoThemeIcon, DownloadIcon, LogoMark, MoonIcon, SunIcon } from '@/components/Icons';
 import { promptInstall, usePwa } from '@/lib/pwa';
 import { updateSettings, useSettings, type Theme } from '@/lib/settings';
@@ -11,8 +14,35 @@ const THEME_LABEL: Record<Theme, string> = {
   dark: 'Theme: dark',
 };
 
+const NAV = [
+  { to: '/lessons', label: 'Lessons' },
+  { to: '/footwork', label: 'Footwork' },
+  { to: '/progress', label: 'Progress' },
+] as const;
+
+function GameChip() {
+  const game = useGame();
+  const streak = liveStreak(game, dayKey(new Date()));
+  const { rank } = rankFor(game.xp);
+  return (
+    <Link
+      to="/progress"
+      className={styles.chip}
+      aria-label={`${rank.name}, ${String(game.xp)} XP, ${String(streak)}-day streak. View progress`}
+      title={`${rank.name} · ${String(game.xp)} XP`}
+    >
+      <span className={styles.streak} data-on={streak > 0}>
+        <FlameIcon width={16} height={16} />
+        {streak}
+      </span>
+      <span className={styles.xp}>{game.xp} XP</span>
+    </Link>
+  );
+}
+
 export function AppHeader() {
   const { theme } = useSettings();
+  const { pathname } = useLocation();
   const { installPrompt } = usePwa();
   const Icon = theme === 'light' ? SunIcon : theme === 'dark' ? MoonIcon : AutoThemeIcon;
 
@@ -23,7 +53,23 @@ export function AppHeader() {
           <LogoMark />
           <span className={styles.wordmark}>Shuttle School</span>
         </Link>
+        <nav className={styles.nav} aria-label="Main">
+          {NAV.map((n) => {
+            const active = pathname === n.to || pathname.startsWith(`${n.to}/`);
+            return (
+              <Link
+                key={n.to}
+                to={n.to}
+                className={styles.navLink ?? ''}
+                aria-current={active ? 'page' : undefined}
+              >
+                {n.label}
+              </Link>
+            );
+          })}
+        </nav>
         <div className={styles.actions}>
+          <GameChip />
           {installPrompt && (
             <button
               type="button"

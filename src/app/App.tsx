@@ -3,6 +3,7 @@ import { Outlet } from 'react-router';
 import { applyTheme, useSettings } from '@/lib/settings';
 import { AppFooter } from './AppFooter';
 import { AppHeader } from './AppHeader';
+import { Celebrations } from '@/game/Celebrations';
 import { UpdateToast } from './UpdateToast';
 import styles from './App.module.css';
 
@@ -31,6 +32,7 @@ export function AppLayout() {
       </main>
       <AppFooter />
       <UpdateToast />
+      <Celebrations />
     </>
   );
 }
