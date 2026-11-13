@@ -82,3 +82,10 @@
     aspect-ratio: 5 / 4;
   }
 }
+
+/* A whole half court needs a taller frame on phones. */
+@media (max-width: 600px) {
+  .stage[data-kind='footwork'] {
+    aspect-ratio: 4 / 5;
+  }
+}

@@ -19,8 +19,9 @@ interface PlayerControlsProps {
   onNextStep: () => void;
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
-  /** Figure-only options (racket path, ghost steps) are hidden for the grip lesson. */
-  figureOptions: boolean;
+  /** Options that only make sense for some kinds of lesson. */
+  showRacketPath: boolean;
+  showGhosts: boolean;
   /** Omitted where the browser can't go full screen. */
   fullscreen?: { active: boolean; toggle: () => void } | undefined;
 }
@@ -39,7 +40,8 @@ export function PlayerControls({
   onNextStep,
   settings,
   onChange,
-  figureOptions,
+  showRacketPath,
+  showGhosts,
   fullscreen,
 }: PlayerControlsProps) {
   return (
@@ -105,23 +107,23 @@ export function PlayerControls({
         <details className={styles.options}>
           <summary>View options</summary>
           <div className={styles.optionsBody}>
-            {figureOptions && (
-              <>
-                <Switch
-                  label="Racket path"
-                  checked={settings.racketPath}
-                  onChange={(racketPath) => {
-                    onChange({ racketPath });
-                  }}
-                />
-                <Switch
-                  label="Show all steps at once"
-                  checked={settings.ghosts}
-                  onChange={(ghosts) => {
-                    onChange({ ghosts });
-                  }}
-                />
-              </>
+            {showRacketPath && (
+              <Switch
+                label="Racket path"
+                checked={settings.racketPath}
+                onChange={(racketPath) => {
+                  onChange({ racketPath });
+                }}
+              />
+            )}
+            {showGhosts && (
+              <Switch
+                label="Show all steps at once"
+                checked={settings.ghosts}
+                onChange={(ghosts) => {
+                  onChange({ ghosts });
+                }}
+              />
             )}
             <Switch
               label="I'm left-handed"

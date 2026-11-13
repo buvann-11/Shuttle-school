@@ -1,4 +1,8 @@
 import { screen, within } from '@testing-library/react';
+import { LESSONS } from '@/content/library';
+import { dayKey } from '@/game/model';
+import { buildQuiz } from '@/game/quiz';
+import { gameStore } from '@/game/store';
 import { progressStore } from '@/lib/progress';
 import { settingsStore } from '@/lib/settings';
 import { renderApp } from '@/test/render-app';
@@ -6,20 +10,23 @@ import { renderApp } from '@/test/render-app';
 beforeEach(() => {
   progressStore.reload();
   settingsStore.reload();
+  gameStore.reload();
 });
 
 describe('lesson page', () => {
   it('sends a new learner to the first lesson', async () => {
     const { router } = renderApp('/');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Grips' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/lessons/grip');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Know your racket & shuttle' }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/lessons/equipment');
   });
 
   it('resumes at the first lesson not yet learned', async () => {
-    progressStore.set({ learned: ['grip', 'ready'] });
+    progressStore.set({ learned: ['equipment', 'grip'] });
     renderApp('/');
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Split step' }),
+      await screen.findByRole('heading', { level: 1, name: 'Backhand grip' }),
     ).toBeInTheDocument();
   });
 
@@ -28,12 +35,16 @@ describe('lesson page', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Forehand clear' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Lesson 4 of 11 · Strokes')).toBeInTheDocument();
+    expect(screen.getByText('Lesson 20 of 27 · Strokes')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Do this' })).toBeInTheDocument();
-    expect(screen.getByText('Turn side-on early.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Turn side-on early; the other hand points at the shuttle.'),
+    ).toBeInTheDocument();
     const steps = screen.getByRole('list', { name: /tap a step/i });
     expect(within(steps).getAllByRole('button')).toHaveLength(6);
-    expect(screen.getByRole('img', { name: /forehand clear demonstration/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /forehand clear: side-view demonstration/i }),
+    ).toBeInTheDocument();
     expect(document.title).toBe('Forehand clear · Shuttle School');
   });
 
@@ -78,18 +89,22 @@ describe('lesson page', () => {
     const { user } = renderApp('/lessons/grip');
     await user.click(await screen.findByRole('button', { name: 'Mark as learned' }));
     expect(screen.getByRole('button', { name: 'Learned' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByText('1 of 11 lessons learned')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /grips, learned/i })).toBeInTheDocument();
+    expect(screen.getByText('1 of 27 lessons learned')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /forehand grip, learned/i })).toBeInTheDocument();
     expect(progressStore.get().learned).toEqual(['grip']);
+    // Learning a lesson earns XP and the first badge.
+    expect(gameStore.get().xp).toBe(50);
+    expect(gameStore.get().badges).toContain('first-steps');
+    expect(await screen.findByText(/\+50 XP/)).toBeInTheDocument();
   });
 
   it('goes to the next unlearned lesson', async () => {
-    progressStore.set({ learned: ['ready'] });
+    progressStore.set({ learned: ['backhand-grip'] });
     const { user, router } = renderApp('/lessons/grip');
-    await user.click(await screen.findByRole('button', { name: /next: split step/i }));
-    expect(router.state.location.pathname).toBe('/lessons/split');
+    await user.click(await screen.findByRole('button', { name: /next: grip pressure/i }));
+    expect(router.state.location.pathname).toBe('/lessons/grip-pressure');
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Split step' }),
+      await screen.findByRole('heading', { level: 1, name: 'Grip pressure' }),
     ).toBeInTheDocument();
   });
 
@@ -110,7 +125,66 @@ describe('lesson page', () => {
     const { user } = renderApp('/lessons/grip');
     await user.click(await screen.findByText('View options'));
     expect(screen.queryByRole('switch', { name: 'Racket path' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /all steps/i })).not.toBeInTheDocument();
     expect(screen.getByRole('switch', { name: "I'm left-handed" })).toBeInTheDocument();
+  });
+
+  it('offers footwork lessons all steps at once but no racket path', async () => {
+    const { user } = renderApp('/lessons/chasse');
+    await user.click(await screen.findByText('View options'));
+    expect(screen.queryByRole('switch', { name: 'Racket path' })).not.toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: /all steps/i })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /bird.s-eye view/i })).toBeInTheDocument();
+  });
+
+  it('awards the southpaw badge for trying the left-handed view', async () => {
+    const { user } = renderApp('/lessons/clear');
+    await user.click(await screen.findByText('View options'));
+    await user.click(screen.getByRole('switch', { name: "I'm left-handed" }));
+    expect(gameStore.get().badges).toContain('southpaw');
+  });
+
+  it('ticks off a drill once a day', async () => {
+    const { user } = renderApp('/lessons/clear');
+    await user.click(await screen.findByRole('button', { name: /i did this drill/i }));
+    expect(screen.getByRole('button', { name: /drill done today/i })).toBeDisabled();
+    expect(gameStore.get().xp).toBe(20);
+  });
+
+  it('awards XP for stepping through every step by hand', async () => {
+    const { user } = renderApp('/lessons/ready');
+    await screen.findByRole('heading', { level: 1 });
+    for (const name of [/stand tall/i, /feet wider/i, /bend the knees/i, /racket up in front/i]) {
+      await user.click(screen.getByRole('button', { name }));
+    }
+    expect(gameStore.get().xp).toBe(10);
+  });
+
+  it('runs the quiz and stars a perfect score', async () => {
+    const { user } = renderApp('/lessons/clear');
+    await user.click(await screen.findByRole('button', { name: 'Start quiz' }));
+    const quiz = buildQuiz(
+      LESSONS.find((l) => l.id === 'clear')!,
+      `${dayKey(new Date())}#0`,
+    );
+    const region = within(screen.getByRole('region', { name: 'Check yourself' }));
+    for (const [i, q] of quiz.entries()) {
+      expect(region.getByText(q.prompt)).toBeInTheDocument();
+      await user.click(region.getByRole('button', { name: q.options[q.answer] ?? '' }));
+      expect(region.getByRole('status')).toHaveTextContent('Correct.');
+      await user.click(
+        region.getByRole('button', { name: i < quiz.length - 1 ? 'Next question' : 'See result' }),
+      );
+    }
+    expect(screen.getByText(/perfect! you got 4 of 4 right/i)).toBeInTheDocument();
+    expect(gameStore.get().stars).toEqual(['clear']);
+    expect(gameStore.get().xp).toBe(4 * 10 + 20);
+  });
+
+  it('shows no footage section until a lesson has videos', async () => {
+    renderApp('/lessons/clear');
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('heading', { name: /real footage/i })).not.toBeInTheDocument();
   });
 
   it('shows a not-found page for an unknown lesson', async () => {
@@ -138,5 +212,40 @@ describe('app shell', () => {
     const { user } = renderApp('/lessons/grip');
     await user.click(await screen.findByRole('link', { name: 'Skip to content' }));
     expect(screen.getByRole('main')).toHaveFocus();
+  });
+});
+
+describe('sections', () => {
+  it('switches between lessons, footwork and progress from the header', async () => {
+    const { user, router } = renderApp('/lessons/clear');
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Lessons' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await user.click(within(nav).getByRole('link', { name: 'Footwork' }));
+    expect(router.state.location.pathname).toBe('/footwork');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /move like a player/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /six corners/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(within(nav).getByRole('link', { name: 'Progress' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rookie' })).toBeInTheDocument();
+    expect(screen.getByText('Badges · 0 of 14')).toBeInTheDocument();
+  });
+
+  it('resets all progress after confirming', async () => {
+    progressStore.set({ learned: ['clear'] });
+    gameStore.set({ ...gameStore.get(), xp: 300 });
+    const { user } = renderApp('/progress');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rallier' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset all progress' }));
+    await user.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(progressStore.get().learned).toEqual([]);
+    expect(gameStore.get().xp).toBe(0);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rookie' })).toBeInTheDocument();
   });
 });

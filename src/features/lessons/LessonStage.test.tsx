@@ -43,6 +43,18 @@ describe('lesson stage', () => {
     expect(mock.calls).toContain('setTransform');
   });
 
+  it.each([
+    ['equipment', /labelled diagram/i],
+    ['forearm-rotation', /seen from behind/i],
+    ['chasse', /bird.s-eye view/i],
+    ['throw', /side-view/i],
+  ])('draws the %s lesson', async (id, name) => {
+    renderApp(`/lessons/${id}`);
+    await screen.findByRole('img', { name });
+    expect(mock.calls).toContain('fillRect');
+    expect(mock.badArgs).toEqual([]);
+  });
+
   it('redraws when view options change', async () => {
     renderApp('/lessons/smash');
     await screen.findByRole('img', { name: /demonstration/i });
@@ -56,7 +68,7 @@ describe('lesson stage', () => {
 
   it('draws the grip lesson', async () => {
     renderApp('/lessons/grip');
-    await screen.findByRole('img', { name: /grips demonstration/i });
+    await screen.findByRole('img', { name: /forehand grip: close-up of the hand/i });
     expect(mock.calls).toContain('fillText');
     expect(screen.queryByText(/racket side/i)).not.toBeInTheDocument();
   });

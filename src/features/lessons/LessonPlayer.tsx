@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/Button';
 import { CheckIcon, ChevronRightIcon } from '@/components/Icons';
 import { ProgressBar } from '@/components/ProgressBar';
 import { LESSONS } from '@/content/library';
 import type { Lesson } from '@/content/types';
+import { lessonFeatures } from '@/engine/render';
 import { buildTimeline, timeOfPhase } from '@/engine/timeline';
 import { useFullscreen } from '@/lib/fullscreen';
 import { useAfterFirstIdle, useInView, usePageVisible, usePrefersReducedMotion } from '@/lib/media';
@@ -15,9 +16,12 @@ import {
   toggleLearned,
   useProgress,
 } from '@/lib/progress';
-import { updateSettings, useSettings } from '@/lib/settings';
+import { record } from '@/game/store';
+import { updateSettings, useSettings, type Settings } from '@/lib/settings';
 import { speak, stopSpeaking } from '@/lib/speech';
 import { LessonNotes } from './LessonNotes';
+import { LessonQuiz } from './LessonQuiz';
+import { LessonVideos } from './LessonVideos';
 import { LessonStage, type StageHandle } from './LessonStage';
 import { PlayerControls } from './PlayerControls';
 import { Scrubber, type ScrubberHandle } from './Scrubber';
@@ -54,6 +58,16 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
   const fullscreen = useFullscreen(theaterRef);
 
   const timeline = useMemo(() => buildTimeline(lesson.keys.map((k) => k.duration)), [lesson]);
+  // A full loop played without seeking earns "watched" (and, at ¼ speed, a badge).
+  const lastFrameRef = useRef(-1);
+  const speedRef = useRef(settings.speed);
+  useEffect(() => {
+    speedRef.current = settings.speed;
+  }, [settings.speed]);
+  const onLoop = useCallback(() => {
+    record({ type: 'watched', lessonId: lesson.id });
+    if (speedRef.current === 0.25) record({ type: 'slow-motion' });
+  }, [lesson.id]);
   const initialTime = reducedMotion
     ? timeOfPhase(timeline, Math.min(REDUCED_MOTION_STEP, lesson.keys.length - 1))
     : 0;
@@ -66,6 +80,8 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
     onFrame: (t) => {
       stageRef.current?.draw();
       scrubberRef.current?.update(t);
+      if (lastFrameRef.current > t && lastFrameRef.current > timeline.total * 0.9) onLoop();
+      lastFrameRef.current = t;
     },
   });
   const { phase, playing, toggle, goToPhase, seek, revision, timeRef } = playback;
@@ -73,7 +89,24 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
   // Keep the slider in step after taps, key presses and seeks.
   useEffect(() => {
     scrubberRef.current?.update(timeRef.current);
+    // A seek restarts the "watched a whole loop" check.
+    lastFrameRef.current = -1;
   }, [revision, timeRef]);
+
+  // Visiting every step by hand earns "stepped".
+  const visitedRef = useRef(new Set<number>());
+  useEffect(() => {
+    if (playing) return;
+    visitedRef.current.add(phase);
+    if (visitedRef.current.size === lesson.keys.length) {
+      record({ type: 'stepped', lessonId: lesson.id });
+    }
+  }, [phase, playing, lesson]);
+
+  const changeSettings = (patch: Partial<Settings>) => {
+    updateSettings(patch);
+    if (patch.leftHanded) record({ type: 'left-handed' });
+  };
 
   // Speak each step as it comes up while playing.
   useEffect(() => {
@@ -108,6 +141,7 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
   const total = LESSONS.length;
   const next = nextLesson(LESSONS, lesson.id, progress);
   const step = lesson.keys[phase];
+  const features = lessonFeatures(lesson);
 
   return (
     <article className={styles.player} aria-labelledby="lesson-title">
@@ -162,8 +196,9 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
             goToPhase(phase + 1);
           }}
           settings={settings}
-          onChange={updateSettings}
-          figureOptions={lesson.kind === 'figure'}
+          onChange={changeSettings}
+          showRacketPath={features.racketPath}
+          showGhosts={features.ghosts}
           fullscreen={fullscreen.supported ? fullscreen : undefined}
         />
       </div>
@@ -187,11 +222,16 @@ export function LessonPlayer({ lesson }: { lesson: Lesson }) {
 
       <LessonNotes lesson={lesson} />
 
+      <LessonQuiz lesson={lesson} />
+
+      <LessonVideos lesson={lesson} />
+
       <div className={styles.finish}>
         <Button
           aria-pressed={learned}
           onClick={() => {
             progressStore.set((p) => toggleLearned(p, lesson.id));
+            if (!learned) record({ type: 'learned', lessonId: lesson.id });
           }}
           icon={
             <span className={styles.tick} data-on={learned} aria-hidden="true">

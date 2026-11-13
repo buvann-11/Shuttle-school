@@ -112,3 +112,10 @@
     flex: 1;
   }
 }
+
+/* Keyboard shortcuts mean nothing on touch-only devices. */
+@media (hover: none) and (pointer: coarse) {
+  .hint {
+    display: none;
+  }
+}

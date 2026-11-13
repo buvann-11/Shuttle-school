@@ -9,7 +9,7 @@ import {
 } from 'react';
 import type { Lesson } from '@/content/types';
 import type { Vec2 } from '@/engine/pose';
-import { drawFigureScene, drawGripScene, type Palette, type Viewport } from '@/engine/render';
+import { drawLessonScene, type Palette, type Viewport } from '@/engine/render';
 import type { Timeline } from '@/engine/timeline';
 import styles from './LessonStage.module.css';
 
@@ -30,6 +30,14 @@ interface LessonStageProps {
   ghosts: boolean;
   racketPath: boolean;
 }
+
+const VIEW_NAME: Record<Lesson['kind'], string> = {
+  figure: 'side-view demonstration',
+  grip: 'close-up of the hand on the handle',
+  equipment: 'labelled diagram of the racket and shuttle',
+  rotation: 'forearm seen from behind',
+  footwork: "bird's-eye view of the feet on court",
+};
 
 /** Logical drawing height; the width follows the element's aspect ratio. */
 const LOGICAL_HEIGHT = 720;
@@ -86,15 +94,11 @@ export function LessonStage({
     }
     ctx.setTransform(w / viewport.width, 0, 0, h / viewport.height, 0, 0);
     const t = timeRef.current;
-    if (lesson.kind === 'grip') {
-      drawGripScene(ctx, viewport, palette, lesson, timeline, t, mirror);
-    } else {
-      drawFigureScene(ctx, viewport, palette, lesson, timeline, t, {
-        mirror,
-        ghosts,
-        trail: racketPath && playing ? trailRef.current : null,
-      });
-    }
+    drawLessonScene(ctx, viewport, palette, lesson, timeline, t, {
+      mirror,
+      ghosts,
+      trail: racketPath && playing ? trailRef.current : null,
+    });
   }, [cssSize, viewport, timeRef, lesson, timeline, palette, mirror, ghosts, racketPath, playing]);
 
   useImperativeHandle(ref, () => ({ draw }), [draw]);
@@ -110,6 +114,7 @@ export function LessonStage({
     ? `Step ${phase + 1} of ${lesson.keys.length}: ${key.label}. ${key.cue}.`
     : '';
   const handedness = mirror ? 'left' : 'right';
+  const view = VIEW_NAME[lesson.kind];
 
   return (
     <figure className={styles.stage} data-kind={lesson.kind}>
@@ -117,7 +122,7 @@ export function LessonStage({
         ref={canvasRef}
         className={styles.canvas}
         role="img"
-        aria-label={`${lesson.title} demonstration (${handedness}-handed). ${stepText}`}
+        aria-label={`${lesson.title}: ${view} (${handedness}-handed). ${stepText}`}
       />
       <figcaption className={styles.hud}>
         <div>
