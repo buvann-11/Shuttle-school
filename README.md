@@ -14,9 +14,11 @@ Learn badminton strokes visually, step by step, without a coach.
 
 ## What it does
 
-Each lesson is an animated side-on figure that performs the stroke, broken into named steps with a coaching cue for each one.
+Each lesson is an animation broken into named steps with a coaching cue for each one: a side-on figure for strokes and movements, a hand on the handle for grips, a labelled diagram for the equipment, and a bird's-eye court with footprints for footwork.
 
-- **11 lessons** across Foundations (grips, ready stance, split step) and Strokes (clear, smash, drop, high and low serves, net shot, lift, drive).
+- **27 lessons in three levels.** Foundations (know your racket and shuttle, forehand and backhand grips, grip pressure, racket feel, shuttle pickup and throw, forearm rotation, underarm hit, ready stance, split step, recover to base), Footwork (chassé, cross-step, lunge and recover, side shuffle, rear-court retreat, scissor kick, shuttle run) and Strokes (clear, smash, drop, high and low serves, net shot, lift, drive).
+- **Footwork section**: court patterns played from above (six corners, front and back, side to side, diagonals, shuttle run) and a timed trainer that calls out random corners, with rounds, rest and pace you choose.
+- **Gamified**: XP, ten ranks from Rookie to Legend, a daily streak and goal, a "Check yourself" quiz on every lesson with a star for a perfect score, and 14 badges. A Progress page shows it all.
 - **Study the motion**: drag the seek bar frame by frame, jump step to step, slow it to ¼ speed, show the racket path or every step at once, or go full screen.
 - **Left-handed mode** mirrors every lesson.
 - **Read steps aloud** for practising without looking at the screen.
@@ -83,19 +85,24 @@ src/
     pose.ts            Forward kinematics for the stick figure
     timeline.ts        Keyframe timing, easing and step sampling
     shuttle.ts         Shuttle flight in and out of the contact point
-    render.ts          Canvas drawing for figure and grip scenes
-  features/lessons/  Lesson page: player, stage, seek bar, controls, steps, notes
+    render/            Canvas drawing: one module per lesson kind (figure, grip,
+                       equipment, rotation, footwork) plus the shared top-down court
+  features/lessons/  Lesson page: player, stage, seek bar, controls, steps, notes, quiz, footage
+  features/footwork/ Court patterns and the footwork trainer
+  features/progress/ Rank, streak, daily goal, badges and course progress
+  game/              XP, ranks, streak and badge rules, quiz generator, celebrations
   lib/               Persistent stores, install/update handling, full screen, media queries, speech
 e2e/                 Playwright tests
-scripts/             Build plugins: offline service worker, CSP, font preloads, 404 page
+scripts/             Build plugins (offline service worker, CSP, font preloads, 404 page)
+  lessons/           Lesson authoring source with forward-kinematics checks
 ```
 
 ### How a lesson becomes an animation
 
-1. A lesson in `src/content/lessons.json` is a list of keyframes. Each keyframe names a step, a coaching cue, how long the move into it takes, and the joint angles that differ from the ready stance.
+1. Lessons are written in `scripts/lessons/gen.py`, which checks every pose (feet on the floor, overhead contact at the highest point and in front of the head) and writes `src/content/lessons.json`. A lesson is a list of keyframes. Each keyframe names a step, a coaching cue, how long the move into it takes, and the joint angles that differ from the ready stance.
 2. `timeline.ts` turns durations into a looping timeline and finds the current step at any moment.
 3. `pose.ts` blends neighbouring keyframes and runs forward kinematics to get joint positions.
-4. `render.ts` draws the court, figure, racket, trail and shuttle on a canvas sized to the element and the screen's pixel density.
+4. `render/` draws the scene for the lesson's kind on a canvas sized to the element and the screen's pixel density.
 
 The animation only runs while it is on screen and the tab is visible, and it starts after the page has settled, so it never slows down loading.
 
@@ -115,13 +122,22 @@ BASE_PATH=/ VITE_SITE_URL=https://example.com/ npm run build   # then upload dis
 
 `VITE_SITE_URL` sets the canonical URL and the link-preview image address.
 
+### Adding real footage
+
+Put a short, compressed clip in `public/videos/` (for example `clear-side.mp4`, H.264, 720p, a few MB) and add it to the lesson:
+
+```json
+"videos": [{ "src": "videos/clear-side.mp4", "poster": "videos/clear-side.jpg", "caption": "Clear, side view" }]
+```
+
+A "Watch real footage" section then appears under the lesson. Clips load only when played and are left out of the offline cache.
+
 ## Roadmap
 
-- Course map with units and unlock rules
-- Shadow-rep counter and timed footwork drills
-- Court guide: footwork patterns, shot paths with shuttle drag, serving rules
-- Rules and technique quiz
+- Real-player reference footage on lessons
+- Check my technique: record or upload a clip and compare it with the lesson, on the device
 - Backhand strokes, jump smash, defensive block, doubles formations
+- Shot paths with shuttle drag, serving rules
 
 ## Contributing
 

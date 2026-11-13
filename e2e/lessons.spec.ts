@@ -4,16 +4,17 @@ import { expect, test } from '@playwright/test';
 test.describe('lessons', () => {
   test('a new learner lands on the first lesson and can work through it', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveURL(/#\/lessons\/grip$/);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Grips');
+    await expect(page).toHaveURL(/#\/lessons\/equipment$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Know your racket & shuttle');
 
-    await page.getByRole('button', { name: /backhand thumb grip/i }).click();
+    await page.getByRole('button', { name: /strings/i }).click();
     await expect(page.getByRole('button', { name: 'Play' })).toBeVisible();
-    await expect(page.getByText('Step 2 of 3')).toBeVisible();
+    await expect(page.getByText('Step 3 of 9')).toBeVisible();
 
     await page.getByRole('button', { name: 'Mark as learned' }).click();
-    await page.getByRole('button', { name: /next: ready stance/i }).click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ready stance');
+    await expect(page.getByText('+50 XP')).toBeVisible();
+    await page.getByRole('button', { name: /next: forehand grip/i }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Forehand grip');
   });
 
   test('progress survives a reload', async ({ page }) => {
@@ -21,12 +22,17 @@ test.describe('lessons', () => {
     await page.getByRole('button', { name: 'Mark as learned' }).click();
     await page.reload();
     await expect(page.getByRole('button', { name: 'Learned' })).toBeVisible();
-    await expect(page.getByText('1 of 11 lessons learned')).toBeVisible();
+    await expect(page.getByText('1 of 27 lessons learned')).toBeVisible();
+    await page.goto('/#/progress');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rookie');
+    await expect(
+      page.getByRole('region', { name: 'Rank and XP' }).getByText('50 XP', { exact: true }),
+    ).toBeVisible();
   });
 
   test('the animation actually runs on the canvas', async ({ page }) => {
     await page.goto('/#/lessons/smash');
-    const canvas = page.getByRole('img', { name: /smash demonstration/i });
+    const canvas = page.getByRole('img', { name: /smash: side-view demonstration/i });
     await expect(canvas).toBeVisible();
     const first = await canvas.screenshot();
     await page.waitForTimeout(400);
@@ -45,6 +51,33 @@ test.describe('lessons', () => {
     await page.goto('/#/lessons/drop');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Drop shot');
     await context.setOffline(false);
+  });
+});
+
+test.describe('footwork', () => {
+  test('plays court patterns from above and runs the trainer', async ({ page }) => {
+    await page.goto('/#/footwork');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Move like a player');
+    const court = page.getByRole('img', { name: /six corners pattern/i });
+    await expect(court).toBeVisible();
+    const a = await court.screenshot();
+    await page.waitForTimeout(500);
+    expect(a.equals(await court.screenshot())).toBe(false);
+
+    await page.getByRole('button', { name: /diagonals/i }).click();
+    await expect(page.getByRole('img', { name: /diagonals pattern/i })).toBeVisible();
+
+    await page.getByText('Call corners out loud').click();
+    await page.getByRole('button', { name: /^start/i }).click();
+    await expect(page.getByText('Get ready at base')).toBeVisible();
+    await expect(page.getByText(/round 1 of 3/i)).toBeVisible({ timeout: 6000 });
+    await page.getByRole('button', { name: 'Stop' }).click();
+    await expect(page.getByRole('button', { name: /^start/i })).toBeVisible();
+  });
+
+  test('footwork lessons show feet on a court from above', async ({ page }) => {
+    await page.goto('/#/lessons/lunge');
+    await expect(page.getByRole('img', { name: /bird.s-eye view/i })).toBeVisible();
   });
 });
 
@@ -121,7 +154,7 @@ test.describe('production readiness', () => {
 
   test('the 404 page sends visitors to the app', async ({ page }) => {
     await page.goto('/404.html');
-    await expect(page).toHaveURL(/#\/lessons\/grip$/);
+    await expect(page).toHaveURL(/#\/lessons\/equipment$/);
   });
 });
 
@@ -132,20 +165,42 @@ test.describe('accessibility', () => {
       await page.goto('/#/lessons/clear');
       await page.getByRole('button', { name: 'Pause' }).click();
       await page.getByText('View options').click();
+      await page.getByRole('button', { name: 'Start quiz' }).click();
+      await page
+        .getByRole('region', { name: 'Check yourself' })
+        .getByRole('listitem')
+        .first()
+        .getByRole('button')
+        .click();
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
         .analyze();
       expect(results.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
     });
+
+    for (const route of ['footwork', 'progress']) {
+      test(`${route} page has no axe violations (${scheme})`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+        await page.goto(`/#/${route}`);
+        await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+        const results = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(results.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
+      });
+    }
   }
 
-  test('never scrolls sideways', async ({ page }) => {
-    await page.goto('/#/lessons/clear');
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(overflow).toBeLessThanOrEqual(0);
-  });
+  for (const route of ['lessons/clear', 'lessons/chasse', 'footwork', 'progress']) {
+    test(`never scrolls sideways (${route})`, async ({ page }) => {
+      await page.goto(`/#/${route}`);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
 
   test('the lesson list never overlaps the lesson', async ({ page }) => {
     await page.goto('/#/lessons/net-shot');

@@ -18,6 +18,8 @@ const SKIP = [
   /^og-image\.png$/,
   /^robots\.txt$/,
   /^screenshots\//,
+  // Real-player clips are large and streamed on demand.
+  /^videos\//,
 ];
 
 /** How long a page request waits for the network before falling back to the cached app. */
