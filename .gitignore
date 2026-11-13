@@ -7,3 +7,6 @@ coverage
 test-results
 playwright-report
 blob-report
+
+# Python bytecode from the lesson generator
+__pycache__/

@@ -21,10 +21,12 @@ describe('progress', () => {
   });
 
   it('suggests the next unlearned lesson, wrapping around', () => {
-    expect(nextLesson(LESSONS, 'grip', { learned: [] }).id).toBe('ready');
-    expect(nextLesson(LESSONS, 'grip', { learned: ['ready', 'split'] }).id).toBe('clear');
+    expect(nextLesson(LESSONS, 'grip', { learned: [] }).id).toBe('backhand-grip');
+    expect(nextLesson(LESSONS, 'grip', { learned: ['backhand-grip', 'grip-pressure'] }).id).toBe(
+      'racket-feel',
+    );
     const last = ids[ids.length - 1]!;
-    expect(nextLesson(LESSONS, last, { learned: [] }).id).toBe('grip');
+    expect(nextLesson(LESSONS, last, { learned: [] }).id).toBe('equipment');
   });
 
   it('suggests simply the next lesson when everything is learned', () => {
@@ -32,9 +34,9 @@ describe('progress', () => {
   });
 
   it('resumes at the first unlearned lesson', () => {
-    expect(firstOpenLesson(LESSONS, { learned: [] }).id).toBe('grip');
-    expect(firstOpenLesson(LESSONS, { learned: ['grip', 'ready'] }).id).toBe('split');
-    expect(firstOpenLesson(LESSONS, { learned: ids }).id).toBe('grip');
+    expect(firstOpenLesson(LESSONS, { learned: [] }).id).toBe('equipment');
+    expect(firstOpenLesson(LESSONS, { learned: ['equipment', 'grip'] }).id).toBe('backhand-grip');
+    expect(firstOpenLesson(LESSONS, { learned: ids }).id).toBe('equipment');
   });
 
   it('parses stored progress defensively', () => {

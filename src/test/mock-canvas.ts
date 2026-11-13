@@ -9,7 +9,11 @@ export function createMockContext() {
   const ctx = new Proxy(state, {
     get(target, prop) {
       if (prop in target) return target[prop];
-      if (prop === 'createLinearGradient') return () => ({ addColorStop: () => undefined });
+      if (prop === 'createLinearGradient' || prop === 'createRadialGradient')
+        return () => ({ addColorStop: () => undefined });
+      if (prop === 'measureText') return (text: string) => ({ width: text.length * 9 });
+      if (prop === 'getTransform') return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
+      if (prop === 'canvas') return { width: 1280, height: 720 };
       return (...args: unknown[]) => {
         calls.push(String(prop));
         args.forEach((a) => {
