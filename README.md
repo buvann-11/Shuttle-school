@@ -18,6 +18,7 @@ Each lesson is an animation broken into named steps with a coaching cue for each
 
 - **27 lessons in three levels.** Foundations (know your racket and shuttle, forehand and backhand grips, grip pressure, racket feel, shuttle pickup and throw, forearm rotation, underarm hit, ready stance, split step, recover to base), Footwork (chassé, cross-step, lunge and recover, side shuffle, rear-court retreat, scissor kick, shuttle run) and Strokes (clear, smash, drop, high and low serves, net shot, lift, drive).
 - **Footwork section**: court patterns played from above (six corners, front and back, side to side, diagonals, shuttle run) and a timed trainer that calls out random corners, with rounds, rest and pace you choose.
+- **Home page** with a live animation, a one-tap "Continue" and a course map showing every level, what you've learned and what's next.
 - **Gamified**: XP, ten ranks from Rookie to Legend, a daily streak and goal, a "Check yourself" quiz on every lesson with a star for a perfect score, and 14 badges. A Progress page shows it all.
 - **Study the motion**: drag the seek bar frame by frame, jump step to step, slow it to ¼ speed, show the racket path or every step at once, or go full screen.
 - **Left-handed mode** mirrors every lesson.
@@ -88,6 +89,7 @@ src/
     render/            Canvas drawing: one module per lesson kind (figure, grip,
                        equipment, rotation, footwork) plus the shared top-down court
   features/lessons/  Lesson page: player, stage, seek bar, controls, steps, notes, quiz, footage
+  features/home/     Home page: hero animation, today's stats, course map
   features/footwork/ Court patterns and the footwork trainer
   features/progress/ Rank, streak, daily goal, badges and course progress
   game/              XP, ranks, streak and badge rules, quiz generator, celebrations

@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router';
+import { HomePage } from '@/features/home/HomePage';
 import { FootworkPage } from '@/features/footwork/FootworkPage';
 import { LessonPage, ResumeRedirect } from '@/features/lessons/LessonPage';
 import { ProgressPage } from '@/features/progress/ProgressPage';
@@ -11,7 +12,7 @@ export const routes: RouteObject[] = [
     element: <AppLayout />,
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <ResumeRedirect /> },
+      { index: true, element: <HomePage /> },
       { path: 'lessons', element: <ResumeRedirect /> },
       { path: 'lessons/:lessonId', element: <LessonPage /> },
       { path: 'footwork', element: <FootworkPage /> },

@@ -2,8 +2,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 test.describe('lessons', () => {
-  test('a new learner lands on the first lesson and can work through it', async ({ page }) => {
+  test('a new learner starts from the home page and works through a lesson', async ({ page }) => {
     await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/every shot/i);
+    await expect(page.getByRole('img', { name: /a player smashing/i })).toBeVisible();
+    await page.getByRole('link', { name: /start the first lesson/i }).click();
     await expect(page).toHaveURL(/#\/lessons\/equipment$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Know your racket & shuttle');
 
@@ -154,7 +157,7 @@ test.describe('production readiness', () => {
 
   test('the 404 page sends visitors to the app', async ({ page }) => {
     await page.goto('/404.html');
-    await expect(page).toHaveURL(/#\/lessons\/equipment$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/every shot/i);
   });
 });
 
@@ -178,8 +181,8 @@ test.describe('accessibility', () => {
       expect(results.violations.map((v) => `${v.id}: ${v.nodes.length}`)).toEqual([]);
     });
 
-    for (const route of ['footwork', 'progress']) {
-      test(`${route} page has no axe violations (${scheme})`, async ({ page }) => {
+    for (const route of ['', 'footwork', 'progress']) {
+      test(`${route || 'home'} page has no axe violations (${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
         await page.goto(`/#/${route}`);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -191,8 +194,8 @@ test.describe('accessibility', () => {
     }
   }
 
-  for (const route of ['lessons/clear', 'lessons/chasse', 'footwork', 'progress']) {
-    test(`never scrolls sideways (${route})`, async ({ page }) => {
+  for (const route of ['', 'lessons/clear', 'lessons/chasse', 'footwork', 'progress']) {
+    test(`never scrolls sideways (${route || 'home'})`, async ({ page }) => {
       await page.goto(`/#/${route}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       const overflow = await page.evaluate(

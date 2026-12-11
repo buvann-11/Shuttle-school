@@ -2,6 +2,14 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-11
+
+### Design
+
+- New home page: a live smash animation, a "Continue" button that picks up where you left off, today's rank, streak and daily goal, and a course map of all three levels with your progress and the next lesson marked.
+- More lifelike player: shoes, shorts, a hair line showing which way the player faces, a shadow on the floor that shrinks during jumps, and motion blur on fast racket swings.
+- The Lessons tab still resumes at the next unlearned lesson.
+
 ## [1.1.0] - 2026-11-13
 
 ### Lessons
@@ -57,5 +65,6 @@ First public release.
 - Content Security Policy, link-preview image and tags, GitHub Pages 404 redirect.
 - CI on every push and pull request; the site deploys only when every check passes on `main`.
 
+[1.2.0]: https://github.com/buvann-11/Shuttle-school/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/buvann-11/Shuttle-school/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/buvann-11/Shuttle-school/releases/tag/v1.0.0

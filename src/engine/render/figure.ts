@@ -17,6 +17,8 @@ export interface FigureSceneOptions {
   mirror: boolean;
   ghosts: boolean;
   trail: Vec2[] | null;
+  /** False when no step caption covers the top of the stage (the home page hero). */
+  hud?: boolean;
 }
 
 const TRAIL_LENGTH = 34;
@@ -42,16 +44,18 @@ function peakHeight(lesson: FigureLesson): number {
  * Pixels per figure unit: as large as possible while the highest point of the
  * move stays clear of the step caption.
  */
-export function figureScale(lesson: FigureLesson, v: Viewport): number {
+export function figureScale(lesson: FigureLesson, v: Viewport, hud = true): number {
   let peak = scaleCache.get(lesson);
   if (peak === undefined) {
     peak = peakHeight(lesson);
     scaleCache.set(lesson, peak);
   }
-  return Math.min(FIGURE_SCALE, (GROUND_Y - hudBottom(v) - 12) / peak);
+  const top = hud ? hudBottom(v) + 12 : 36;
+  return Math.min(hud ? FIGURE_SCALE : 2.4, (GROUND_Y - top) / peak);
 }
 
-export function figureOrigin(lesson: FigureLesson, v: Viewport): Vec2 {
+export function figureOrigin(lesson: FigureLesson, v: Viewport, hud = true): Vec2 {
+  if (!hud) return [v.width * (lesson.netX !== null ? 0.32 : 0.4), GROUND_Y];
   const base = lesson.netX !== null ? 380 : 520;
   return [base - (isNarrow(v) ? 170 : 0), GROUND_Y];
 }
@@ -79,6 +83,28 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, v: Viewport, pal: Palette, 
   }
 }
 
+const OUTLINE = 'rgba(6,24,18,.55)';
+const SHORTS = '#22313b';
+const SHOE = '#f4f6f5';
+const SOLE = '#1b2a33';
+
+/** A limb drawn as a rounded stroke with a soft dark outline, so it reads as a solid shape. */
+function limb(
+  ctx: CanvasRenderingContext2D,
+  pts: readonly Vec2[],
+  color: string,
+  width: number,
+  outline: boolean,
+) {
+  if (outline) polyline(ctx, pts, OUTLINE, width + 3);
+  polyline(ctx, pts, color, width);
+}
+
+function shoe(ctx: CanvasRenderingContext2D, ankle: Vec2, toe: Vec2) {
+  polyline(ctx, [ankle, toe], SOLE, 8);
+  polyline(ctx, [ankle, toe], SHOE, 5.5);
+}
+
 export function drawFigure(
   ctx: CanvasRenderingContext2D,
   j: Joints,
@@ -87,30 +113,109 @@ export function drawFigure(
     alpha = 1,
     lineWidth = 8,
     racket = true,
-  }: { alpha?: number; lineWidth?: number; racket?: boolean } = {},
+    detail = true,
+  }: { alpha?: number; lineWidth?: number; racket?: boolean; detail?: boolean } = {},
 ) {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  const thigh = lineWidth + 2;
   // Far limbs first so the near (racket) side overlaps them.
-  polyline(ctx, [j.hip, j.otherKnee, j.otherAnkle, j.otherToe], pal.figureFar, lineWidth);
-  polyline(ctx, [j.shoulder, j.otherElbow, j.otherWrist], pal.figureFar, lineWidth - 1);
-  polyline(ctx, [j.hip, j.shoulder, j.neck], pal.figureNear, lineWidth + 3);
+  limb(ctx, [j.hip, j.otherKnee, j.otherAnkle], pal.figureFar, thigh - 1, detail);
+  if (detail) shoe(ctx, j.otherAnkle, j.otherToe);
+  else polyline(ctx, [j.otherAnkle, j.otherToe], pal.figureFar, lineWidth - 2);
+  limb(ctx, [j.shoulder, j.otherElbow, j.otherWrist], pal.figureFar, lineWidth - 1, detail);
+
+  // Torso (shirt) and head.
+  limb(ctx, [j.hip, j.shoulder, j.neck], pal.figureNear, lineWidth + 6, detail);
+  if (detail) {
+    // Shorts over the hips and the top of the thighs.
+    const mid = (a: Vec2, b: Vec2, k: number): Vec2 => [
+      a[0] + (b[0] - a[0]) * k,
+      a[1] + (b[1] - a[1]) * k,
+    ];
+    polyline(ctx, [mid(j.hip, j.shoulder, 0.12), j.hip], SHORTS, lineWidth + 7);
+    polyline(ctx, [j.hip, mid(j.hip, j.otherKnee, 0.45)], SHORTS, thigh + 2);
+  }
   ctx.fillStyle = pal.figureNear;
+  if (detail) {
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 2.5;
+  }
   ctx.beginPath();
   ctx.arc(j.head[0], j.head[1], SEGMENTS.head, 0, TAU);
   ctx.fill();
-  polyline(ctx, [j.hip, j.racketKnee, j.racketAnkle, j.racketToe], pal.racketSide, lineWidth);
+  if (detail) {
+    ctx.stroke();
+    // Hair on the back of the head shows which way the player faces.
+    const dx = j.head[0] - j.neck[0];
+    const dy = j.head[1] - j.neck[1];
+    const up = Math.atan2(dy, dx);
+    ctx.fillStyle = SHORTS;
+    ctx.beginPath();
+    ctx.arc(j.head[0], j.head[1], SEGMENTS.head, up + Math.PI * 0.05, up + Math.PI * 0.8, true);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  limb(ctx, [j.hip, j.racketKnee, j.racketAnkle], pal.racketSide, thigh, detail);
+  if (detail) {
+    const mid = (a: Vec2, b: Vec2, k: number): Vec2 => [
+      a[0] + (b[0] - a[0]) * k,
+      a[1] + (b[1] - a[1]) * k,
+    ];
+    polyline(ctx, [j.hip, mid(j.hip, j.racketKnee, 0.45)], SHORTS, thigh + 2);
+    shoe(ctx, j.racketAnkle, j.racketToe);
+  } else polyline(ctx, [j.racketAnkle, j.racketToe], pal.racketSide, lineWidth - 2);
 
   if (racket) drawRacket(ctx, j, pal, alpha);
 
-  polyline(ctx, [j.shoulder, j.racketElbow, j.racketWrist], pal.racketSide, lineWidth - 1);
+  limb(ctx, [j.shoulder, j.racketElbow, j.racketWrist], pal.racketSide, lineWidth - 1, detail);
   ctx.fillStyle = pal.racketSide;
   ctx.beginPath();
   ctx.arc(j.racketWrist[0], j.racketWrist[1], racket ? 4.5 : 5.5, 0, TAU);
   ctx.fill();
   ctx.restore();
+}
+
+/** A soft shadow on the floor under the player; it shrinks as they leave the ground. */
+function drawGroundShadow(ctx: CanvasRenderingContext2D, j: Joints) {
+  const feetY = Math.max(j.racketAnkle[1], j.otherAnkle[1]) + SEGMENTS.groundClearance;
+  const air = Math.max(0, -feetY);
+  const x = (j.racketAnkle[0] + j.otherAnkle[0] + j.hip[0]) / 3;
+  const spread = Math.abs(j.racketToe[0] - j.otherToe[0]) / 2 + 22;
+  const k = Math.max(0.35, 1 - air / 80);
+  ctx.save();
+  ctx.fillStyle = `rgba(0,0,0,${(0.28 * k).toFixed(3)})`;
+  ctx.beginPath();
+  ctx.ellipse(x, 2, spread * k, 5 * k, 0, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Faint copies of the racket just behind a fast swing, like a photo's motion blur. */
+function drawSwingBlur(
+  ctx: CanvasRenderingContext2D,
+  lesson: FigureLesson,
+  tl: Timeline,
+  t: number,
+  now: Joints,
+  pal: Palette,
+) {
+  const steps = [14, 28, 42];
+  let prev = now.racketHead;
+  steps.forEach((dt, i) => {
+    if (t - dt < 0) return;
+    const j = forwardKinematics(poseAt(lesson.keys, tl, t - dt));
+    const moved = Math.hypot(j.racketHead[0] - prev[0], j.racketHead[1] - prev[1]);
+    prev = j.racketHead;
+    if (moved < 7) return;
+    ctx.save();
+    ctx.globalAlpha = 0.22 - i * 0.06;
+    drawRacket(ctx, j, pal, ctx.globalAlpha);
+    ctx.restore();
+  });
 }
 
 /** Racket: shaft, oval head, a few strings. */
@@ -176,15 +281,16 @@ export function drawFigureScene(
   t: number,
   opts: FigureSceneOptions,
 ): void {
-  drawBackdrop(ctx, v, pal, figureScale(lesson, v));
+  const hud = opts.hud ?? true;
+  const scale = figureScale(lesson, v, hud);
+  drawBackdrop(ctx, v, pal, scale);
   ctx.save();
   if (opts.mirror) {
     ctx.translate(v.width, 0);
     ctx.scale(-1, 1);
   }
-  const [ox, oy] = figureOrigin(lesson, v);
+  const [ox, oy] = figureOrigin(lesson, v, hud);
   ctx.translate(ox, oy);
-  const scale = figureScale(lesson, v);
   ctx.scale(scale, scale);
 
   if (lesson.netX !== null) drawNet(ctx, lesson.netX);
@@ -194,6 +300,7 @@ export function drawFigureScene(
         alpha: 0.16,
         lineWidth: 7,
         racket: lesson.racket,
+        detail: false,
       });
   }
 
@@ -203,6 +310,8 @@ export function drawFigureScene(
     if (opts.trail.length > TRAIL_LENGTH) opts.trail.shift();
     drawTrail(ctx, opts.trail, pal.accent);
   }
+  drawGroundShadow(ctx, joints);
+  if (lesson.racket) drawSwingBlur(ctx, lesson, tl, t, joints, pal);
   drawFigure(ctx, joints, pal, { racket: lesson.racket });
 
   const sh = shuttleAt(lesson, tl, t);

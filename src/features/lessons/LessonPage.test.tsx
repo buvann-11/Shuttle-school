@@ -14,8 +14,8 @@ beforeEach(() => {
 });
 
 describe('lesson page', () => {
-  it('sends a new learner to the first lesson', async () => {
-    const { router } = renderApp('/');
+  it('sends a new learner from the Lessons tab to the first lesson', async () => {
+    const { router } = renderApp('/lessons');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Know your racket & shuttle' }),
     ).toBeInTheDocument();
@@ -24,7 +24,7 @@ describe('lesson page', () => {
 
   it('resumes at the first lesson not yet learned', async () => {
     progressStore.set({ learned: ['equipment', 'grip'] });
-    renderApp('/');
+    renderApp('/lessons');
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Backhand grip' }),
     ).toBeInTheDocument();
